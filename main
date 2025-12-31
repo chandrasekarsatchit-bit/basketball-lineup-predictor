@@ -1,0 +1,98 @@
+import pandas as pd
+import numpy as np
+from sklearn.model_selection import train_test_split
+from sklearn.ensemble import RandomForestRegressor
+from sklearn.metrics import mean_absolute_error
+
+# --- STEP 1: THE PLAYER DATABASE ---
+# In real life, this comes from an Excel/CSV file.
+# We define players with an Offensive Rating (0-100) and Defensive Rating (0-100).
+player_db = {
+    'LeBron_James': {'off': 98, 'def': 85},
+    'Steph_Curry':  {'off': 99, 'def': 65},
+    'Rudy_Gobert':  {'off': 60, 'def': 95},
+    'Average_Joe':  {'off': 50, 'def': 50},
+    'Rookie_Guard': {'off': 45, 'def': 40},
+    'Solid_Center': {'off': 55, 'def': 75},
+    'Star_Scorer':  {'off': 92, 'def': 55},
+    'Lockdown_Defender': {'off': 40, 'def': 90}
+}
+
+print("🏀 Generative Basketball AI Initialized...")
+
+# --- STEP 2: SIMULATING HISTORY (Synthetic Data) ---
+# We need to teach the AI what wins games. We will simulate 1,000 random lineups.
+
+data_rows = []
+
+for _ in range(1000):
+    # Randomly pick 5 distinct players from our DB for a lineup
+    lineup_names = np.random.choice(list(player_db.keys()), size=5, replace=True)
+    
+    # Calculate the total stats for this lineup
+    total_offense = sum([player_db[p]['off'] for p in lineup_names])
+    total_defense = sum([player_db[p]['def'] for p in lineup_names])
+    
+    # THE SECRET SAUCE: Create the "Result" (Plus/Minus)
+    # Logic: High offense + High defense = Good result.
+    # We add "np.random.normal" to simulate luck/randomness in sports.
+    actual_result = ((total_offense + total_defense) / 10) - 50 + np.random.normal(0, 3)
+    
+    data_rows.append({
+        'Total_Offense': total_offense,
+        'Total_Defense': total_defense,
+        'Result_Plus_Minus': actual_result
+    })
+
+df = pd.DataFrame(data_rows)
+print(f"✅ Simulated {len(df)} games for training data.")
+
+# --- STEP 3: TRAIN THE AI MODEL ---
+
+X = df[['Total_Offense', 'Total_Defense']] # The input (Features)
+y = df['Result_Plus_Minus']               # The output (Target)
+
+# Split into Training (80%) and Testing (20%)
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
+
+# Use Random Forest (A collection of Decision Trees - stronger than simple regression)
+model = RandomForestRegressor(n_estimators=100, random_state=42)
+model.fit(X_train, y_train)
+
+# Check accuracy
+predictions = model.predict(X_test)
+error = mean_absolute_error(y_test, predictions)
+print(f"📊 Model Trained. Average Error Margin: +/- {error:.2f} points")
+
+# --- STEP 4: THE "COACH" INTERFACE (Prediction) ---
+# Now we let the user define a custom lineup to see how it would perform.
+
+def predict_lineup(player_list):
+    # 1. Look up stats
+    off_sum = sum([player_db[p]['off'] for p in player_list])
+    def_sum = sum([player_db[p]['def'] for p in player_list])
+    
+    # 2. Organize into a dataframe like the model expects
+    input_data = pd.DataFrame([[off_sum, def_sum]], columns=['Total_Offense', 'Total_Defense'])
+    
+    # 3. Predict
+    prediction = model.predict(input_data)[0]
+    return prediction
+
+# --- RUNNING A TEST ---
+print("\n--- 🧠 AI COACH PREDICTION ---")
+
+# Let's test a "Super Team" vs a "Defense Only Team"
+my_super_team = ['LeBron_James', 'Steph_Curry', 'Star_Scorer', 'Rudy_Gobert', 'Solid_Center']
+
+print(f"Lineup: {my_super_team}")
+predicted_score = predict_lineup(my_super_team)
+
+print(f"Predicted Plus/Minus: {predicted_score:.2f}")
+
+if predicted_score > 5:
+    print("Strategy: This is a Championship-level lineup!")
+elif predicted_score > 0:
+    print("Strategy: This is a solid, playoff-level lineup.")
+else:
+    print("Strategy: This lineup will lose. Make substitutions.")
